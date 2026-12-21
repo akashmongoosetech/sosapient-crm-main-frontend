@@ -18,8 +18,8 @@ export function ConsentBanner({ onNavigate }: { onNavigate: (path: string) => vo
     }
 
     const handleReopen = () => setVisible(true);
-    window.addEventListener('vantage:open-consent', handleReopen);
-    return () => window.removeEventListener('vantage:open-consent', handleReopen);
+    window.addEventListener('Sosapient:open-consent', handleReopen);
+    return () => window.removeEventListener('Sosapient:open-consent', handleReopen);
   }, []);
 
   if (!visible) return null;

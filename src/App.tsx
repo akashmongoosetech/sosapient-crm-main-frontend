@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { CRM_GUIDE_ARTICLES, REGIONAL_CRM_PAGES } from './data/crmContentData';
 import { GuideArticlePage, GuidesHubPage } from './pages/GuidePages';
 import { LoginPage } from './pages/LoginPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import {
@@ -298,6 +299,10 @@ function CrmShell() {
           </Suspense>
         );
       }
+    }
+
+    if (pathname === '/reset-password') {
+      return <ResetPasswordPage onNavigate={navigate} />;
     }
 
     if (REGIONAL_CRM_PAGES[pathname]) {

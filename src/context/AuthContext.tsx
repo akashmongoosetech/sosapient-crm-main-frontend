@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { API_BASE, apiFetch, setAccessToken, unwrapApiPayload } from '../api/client';
+import { apiFetch, setAccessToken, refreshSession } from '../api/client';
 import { disconnectCrmSocket } from '../services/socketClient';
 import type { AssignableUser, AuthUser } from '../types/crm';
 
@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('vantage_theme') : null;
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('Sosapient_theme') : null;
     return saved === 'dark' ? 'dark' : 'light';
   });
 
@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove('dark');
     }
-    window.localStorage.setItem('vantage_theme', theme);
+    window.localStorage.setItem('Sosapient_theme', theme);
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
@@ -47,29 +47,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAssignableUsers(data.assignableUsers || []);
   }, []);
 
-  // On mount, attempt silent session restore via HttpOnly refresh cookie
+  // On mount (incl. browser refresh), silently restore the session while
+  // `loading` stays true so protected routes never flash a login redirect:
+  // 1. /auth/me with the persisted access token (apiFetch attaches it and
+  //    auto-retries once through the shared single-flight refresh on 401).
+  // 2. If that still fails, one explicit shared refresh + profile retry.
+  // Only a genuine failure after both steps means "signed out".
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/auth/refresh`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'VantageCRM',
-          },
-        });
-        if (res.ok && active) {
-          const raw = await res.json();
-          const data = unwrapApiPayload<{ accessToken?: string }>(raw);
-          if (data?.accessToken) {
-            setAccessToken(data.accessToken);
+        try {
+          await refreshProfile();
+        } catch {
+          const refreshed = await refreshSession();
+          if (refreshed) {
             await refreshProfile();
           }
         }
       } catch {
-        // Not signed in
+        // Not signed in or session genuinely expired/revoked
       } finally {
         if (active) setLoading(false);
       }

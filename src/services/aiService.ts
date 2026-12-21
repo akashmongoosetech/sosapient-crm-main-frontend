@@ -403,7 +403,7 @@ export async function streamAiChat({
   const token = getAccessToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-Requested-With': 'VantageCRM',
+    'X-Requested-With': 'SosapientCRM',
     Accept: 'text/event-stream',
   };
   if (token) headers.Authorization = `Bearer ${token}`;

@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { API_BASE, getAccessToken, setAccessToken, unwrapApiPayload } from '../api/client';
+import { getAccessToken, refreshSession } from '../api/client';
 import type { NotificationItem } from '../types/crm';
 
 export interface CrmActivityPayload {
@@ -91,40 +91,18 @@ export interface CrmSocketHandlers {
 }
 
 let socketInstance: Socket | null = null;
-let socketRefreshInFlight: Promise<string | null> | null = null;
 const activeSubscribers = new Set<CrmSocketHandlers>();
 
 export function isCrmSocketConnected(): boolean {
   return Boolean(socketInstance?.connected);
 }
 
+// Delegate to the API client's shared single-flight refresh. Previously the
+// socket had its own /auth/refresh call: racing the API client's refresh
+// against the rotating refresh cookie made one side fail with "revoked" and
+// clear the winner's cookie, destroying the session.
 async function refreshSocketAccessToken(): Promise<string | null> {
-  if (socketRefreshInFlight) return socketRefreshInFlight;
-  socketRefreshInFlight = (async () => {
-    try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'VantageCRM',
-        },
-      });
-      if (!res.ok) return null;
-      const raw = await res.json();
-      const data = unwrapApiPayload<{ accessToken?: string }>(raw);
-      if (data?.accessToken) {
-        setAccessToken(data.accessToken);
-        return data.accessToken;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      socketRefreshInFlight = null;
-    }
-  })();
-  return socketRefreshInFlight;
+  return refreshSession();
 }
 
 function resolveSocketOrigin(): string {

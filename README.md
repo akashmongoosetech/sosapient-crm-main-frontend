@@ -1,6 +1,6 @@
-# Vantage CRM — Full-Stack Internal Sales CRM Platform
+# Sosapient CRM — Full-Stack Internal Sales CRM Platform
 
-**Vantage CRM** is an internal enterprise Sales & Workforce CRM with strict separation between the **React + TypeScript frontend** and the standalone **Node.js + Express + JavaScript + MongoDB (Mongoose) backend**.
+**Sosapient CRM** is an internal enterprise Sales & Workforce CRM with strict separation between the **React + TypeScript frontend** and the standalone **Node.js + Express + JavaScript + MongoDB (Mongoose) backend**.
 
 ```text
 Frontend (React + TypeScript + Tailwind)  <── REST API (/api/v1) ──>  Backend (Express + JS + Mongoose)  ──>  MongoDB

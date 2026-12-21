@@ -76,7 +76,7 @@ export function TvDisplayPage({ onExit }: { onExit: () => void }) {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl lg:text-4xl font-display font-bold tracking-tight text-white truncate">
               {data?.title
-                ? String(data.title).replace(/Vantage/gi, CRM_BRAND_NAME)
+                ? String(data.title).replace(/Sosapient/gi, CRM_BRAND_NAME)
                 : `${CRM_BRAND_NAME} Live Sales Floor Overview`}
             </h1>
             <p className="text-xs sm:text-sm lg:text-base text-slate-400 mt-0.5 flex items-center gap-2">

@@ -173,7 +173,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
-            {icon && <div className="mt-0.5 shrink-0">{typeof icon === 'function' ? React.createElement(icon) : icon}</div>}
+            {icon && <div className="mt-0.5 shrink-0">{React.isValidElement(icon) || typeof icon === 'string' || typeof icon === 'number' ? icon : React.createElement(icon as React.ComponentType)}</div>}
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-slate-100 truncate">
                 {title}
@@ -287,7 +287,7 @@ export function EmptyState({
   return (
     <div className="py-12 px-6 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl">
       <div className="mx-auto mb-3 h-10 w-10 rounded-xl bg-[#635BDB]/10 dark:bg-[#635BDB]/20 flex items-center justify-center">
-        {icon ? (typeof icon === 'function' ? React.createElement(icon) : icon) : <span className="h-2.5 w-2.5 rounded-full bg-[#635BDB]" aria-hidden="true" />}
+        {icon ? <div className="mt-0.5 shrink-0">{React.isValidElement(icon) || typeof icon === 'string' || typeof icon === 'number' ? icon : React.createElement(icon as React.ComponentType)}</div> : <span className="h-2.5 w-2.5 rounded-full bg-[#635BDB]" aria-hidden="true" />}
       </div>
       <h3 className="text-sm sm:text-base font-display font-semibold text-slate-900 dark:text-slate-100">
         {title}

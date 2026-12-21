@@ -1,6 +1,6 @@
 export type AnalyticsConsentStatus = 'unset' | 'granted' | 'denied';
 
-const CONSENT_STORAGE_KEY = 'vantage_analytics_consent';
+const CONSENT_STORAGE_KEY = 'Sosapient_analytics_consent';
 const AI_REFERRAL_DOMAINS: Array<{ host: string; platform: string }> = [
   { host: 'chatgpt.com', platform: 'ChatGPT' },
   { host: 'chat.openai.com', platform: 'ChatGPT' },
@@ -51,7 +51,7 @@ export function setAnalyticsConsent(status: 'granted' | 'denied'): void {
 export function resetAnalyticsConsent(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(CONSENT_STORAGE_KEY);
-  window.dispatchEvent(new CustomEvent('vantage:open-consent'));
+  window.dispatchEvent(new CustomEvent('Sosapient:open-consent'));
 }
 
 export function initGa4IfConsented(): boolean {

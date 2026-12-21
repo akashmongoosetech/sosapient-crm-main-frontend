@@ -155,10 +155,12 @@ export function UsersAdminPage() {
       if (res?.welcomeEmail?.status === 'sent') {
         toast.success(`Fresh temporary password & welcome email sent to ${userRecord.email}.`);
       } else if (res?.welcomeEmail?.status === 'pending_smtp') {
-        toast.warning('Temporary password reset, and welcome email logged (SMTP not configured).');
+        toast.warning(
+          'Email service is not configured, so nothing was sent. The existing password was NOT changed.'
+        );
       } else {
         toast.warning(
-          `Temporary password reset, but email failed: ${res?.welcomeEmail?.error || 'SMTP error'}`
+          `Email failed (${res?.welcomeEmail?.error || 'SMTP error'}). The existing password was NOT changed.`
         );
       }
       load();
@@ -598,7 +600,7 @@ export function UsersAdminPage() {
               required
               value={inviteForm.email}
               onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-              placeholder="new.hire@vantagecrm.internal"
+              placeholder="new.hire@Sosapientcrm.internal"
               className={CRM_INPUT}
             />
           </div>

@@ -57,13 +57,13 @@ export function PrivacyPage({ onNavigate }: { onNavigate: (path: string) => void
           </h2>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
-              <strong>Essential Authentication Cookie (<code>vantage_refresh</code>):</strong> An <code>HttpOnly</code>, rotating session refresh cookie scoped to <code>/api/v1/auth</code> used strictly to keep signed-in employees authenticated. Access tokens remain in memory and are never written to <code>localStorage</code>.
+              <strong>Essential Authentication Cookie (<code>Sosapient_refresh</code>):</strong> An <code>HttpOnly</code>, rotating session refresh cookie scoped to <code>/api/v1/auth</code> used strictly to keep signed-in employees authenticated. Access tokens remain in memory and are never written to <code>localStorage</code>.
             </li>
             <li>
-              <strong>Theme Preference (<code>vantage_theme</code> in <code>localStorage</code>):</strong> Stores only <code>light</code> or <code>dark</code> to remember your display preference.
+              <strong>Theme Preference (<code>Sosapient_theme</code> in <code>localStorage</code>):</strong> Stores only <code>light</code> or <code>dark</code> to remember your display preference.
             </li>
             <li>
-              <strong>Consent Preference (<code>vantage_analytics_consent</code> in <code>localStorage</code>):</strong> Stores your choice (<code>granted</code> or <code>denied</code>) for optional analytics.
+              <strong>Consent Preference (<code>Sosapient_analytics_consent</code> in <code>localStorage</code>):</strong> Stores your choice (<code>granted</code> or <code>denied</code>) for optional analytics.
             </li>
           </ul>
           <div className="pt-2">

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, Search, X } from 'lucide-react';
 
 /**
  * Shared Zoho CRM-inspired Enterprise Design System tokens & components.
- * Preserves Vantage / SoSapient CRM brand palette strictly:
+ * Preserves Sosapient / SoSapient CRM brand palette strictly:
  * Primary: #635BDB (hover #5249C9, dark accent #A5B4FC)
  * Light surfaces: #F8FAFC canvas, #FFFFFF cards, slate-200 borders, #172033 ink
  * Dark surfaces: #0B1120 canvas, #111827 cards, slate-800 borders, slate-100 ink
