@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Mail, Phone, User, ShieldCheck, Upload, Image, X, Eye, EyeOff } from 'lucide-react';
+import { Mail, Phone, User, ShieldCheck, Upload, Image, X, Eye, EyeOff, Maximize2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -39,6 +39,7 @@ export function ProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
@@ -71,6 +72,29 @@ export function ProfilePage() {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  // Escape key to close avatar modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAvatarModalOpen(false);
+      }
+    };
+    if (avatarModalOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [avatarModalOpen]);
+
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    if (avatarModalOpen) {
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [avatarModalOpen]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,11 +231,21 @@ export function ProfilePage() {
         <div className="flex flex-col items-center gap-3 sm:flex-row">
           <div className="relative group">
             {currentAvatarUrl ? (
-              <img
-                src={currentAvatarUrl}
-                alt="Profile picture"
-                className="h-20 w-20 rounded-full object-cover border-2 border-[#635BDB] dark:border-[#A5B4FC] shadow-sm"
-              />
+              <button
+                type="button"
+                onClick={() => setAvatarModalOpen(true)}
+                className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-[#635BDB] dark:border-[#A5B4FC] shadow-sm transition-transform hover:scale-[1.02] cursor-pointer"
+                aria-label="View profile picture"
+              >
+                <img
+                  src={currentAvatarUrl}
+                  alt="Profile picture"
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute inset-0 bg-black/30 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Maximize2 className="h-5 w-5 text-white" />
+                </span>
+              </button>
             ) : (
               <Avatar name={displayName} color={user?.avatar_color || '#635BDB'} size="lg" />
             )}
@@ -533,6 +567,32 @@ export function ProfilePage() {
           </div>
         </div>
       </div>
+      {/* Avatar Preview Modal */}
+      {avatarModalOpen && currentAvatarUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Profile picture preview"
+          onClick={() => setAvatarModalOpen(false)}
+        >
+          <div className="relative max-w-[90vw] max-h-[90vh] p-4 animate-scale-in" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setAvatarModalOpen(false)}
+              className="absolute -top-10 right-0 h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+              aria-label="Close preview"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={currentAvatarUrl}
+              alt="Profile picture preview"
+              className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
