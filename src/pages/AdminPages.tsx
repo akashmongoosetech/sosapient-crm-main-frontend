@@ -1036,7 +1036,7 @@ export function CrmSettingsPage() {
       });
       if (res.imported > 0) {
         // Reload settings
-        const fresh = await apiFetch<{ settings: Record<string, string> }>('/admin/settings');
+        const fresh = await apiFetch<{ settings: Record<string, string>; metadata: Record<string, SettingMetadata> }>('/admin/settings');
         setSettings(fresh.settings);
         setMetadata(fresh.metadata || {});
         toast.success(`Imported ${res.imported} settings.`);
@@ -1069,11 +1069,21 @@ export function CrmSettingsPage() {
     const readOnly = meta.read_only;
     const type = meta.type;
 
+    const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+      handleChange(key, e.target.checked);
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      handleChange(key, e.target.value);
+
     const commonProps = {
       disabled: readOnly,
-      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-        handleChange(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value),
+      onChange: handleInputChange,
       className: `${CRM_INPUT} ${readOnly ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed' : ''}`,
+    };
+
+    const commonCheckboxProps = {
+      disabled: readOnly,
+      onChange: handleCheckboxChange,
+      className: "h-4 w-4 rounded border-slate-300 accent-[#635BDB]",
     };
 
     switch (type) {
@@ -1086,9 +1096,8 @@ export function CrmSettingsPage() {
             </div>
             <input
               type="checkbox"
-              checked={value === 'true' || value === true}
-              {...commonProps}
-              className="h-4 w-4 rounded border-slate-300 accent-[#635BDB]"
+              checked={value === 'true'}
+              {...commonCheckboxProps}
             />
           </label>
         );

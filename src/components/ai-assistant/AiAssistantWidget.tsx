@@ -283,6 +283,7 @@ const PAGE_DISPLAY_LABELS: Record<PageId, string> = {
   'lead-assignments': 'Lead Assignments',
   accounts: 'Accounts 360',
   emails: 'Email Templates',
+  'email-generator': 'AI Email Generator',
   deals: 'Deals',
   pipeline: 'Sales Pipeline',
   billing: 'Billing',

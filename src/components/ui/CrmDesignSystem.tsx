@@ -27,6 +27,9 @@ export const CRM_BTN_SECONDARY =
 export const CRM_BTN_DANGER =
   'inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#111827] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
+export const CRM_BTN_GHOST =
+  'inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+
 export const CRM_LABEL =
   'block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5';
 

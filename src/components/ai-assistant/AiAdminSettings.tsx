@@ -43,6 +43,7 @@ const DEFAULT_MODULES: AiModuleToggles = {
   analyticsInsights: true,
   dailyBrief: true,
   automations: true,
+  emailGenerator: true,
 };
 
 const MODULE_META: Array<{ key: keyof AiModuleToggles; label: string; desc: string }> = [
@@ -53,6 +54,7 @@ const MODULE_META: Array<{ key: keyof AiModuleToggles; label: string; desc: stri
   { key: 'analyticsInsights', label: 'Analytics Intelligence', desc: 'Executive pipeline & manager coaching insights.' },
   { key: 'dailyBrief', label: 'Daily Sales Brief', desc: 'Morning follow-up brief & task drafts on Dashboard.' },
   { key: 'automations', label: 'Workflow Automations', desc: 'Event-triggered non-destructive AI CRM rules.' },
+  { key: 'emailGenerator', label: 'AI Email Generator', desc: 'RAG-powered email generation with 15 categories and CRM context.' },
 ];
 
 const TRIGGER_LABELS: Record<AiAutomationRuleItem['trigger'], string> = {

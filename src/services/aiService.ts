@@ -68,6 +68,7 @@ export interface AiModuleToggles {
   analyticsInsights: boolean;
   dailyBrief: boolean;
   automations: boolean;
+  emailGenerator: boolean;
 }
 
 export interface AiHealthStatus {
@@ -614,4 +615,334 @@ export async function reindexAdminKnowledge(
 
 export async function fetchAdminAiMetrics(): Promise<any> {
   return apiFetch('/ai/admin/metrics');
+}
+
+// Email Generator Types
+export interface EmailCategory {
+  id: string;
+  name: string;
+  description: string;
+  defaultTone: string;
+  instructions?: string;
+}
+
+export interface EmailTone {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface EmailGeneratorCrmRecord {
+  id: string;
+  type: 'lead' | 'deal' | 'account';
+  name: string;
+  company_name: string;
+  email?: string;
+  phone?: string;
+  code?: string;
+  status?: string;
+  priority?: string;
+  industry?: string;
+  city?: string;
+  value?: number;
+  stage?: string;
+  contact_person?: string;
+  probability?: number;
+  contact_name?: string;
+  tier?: string;
+  display: string;
+}
+
+export interface EmailGeneratorSearchResults {
+  results: {
+    leads: EmailGeneratorCrmRecord[];
+    deals: EmailGeneratorCrmRecord[];
+    accounts: EmailGeneratorCrmRecord[];
+  };
+}
+
+export interface EmailGeneratorRagSource {
+  type: string;
+  id: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  status: string;
+  metric: string;
+  route: string;
+  searchQuery: string;
+}
+
+export interface EmailGeneratorRagContext {
+  mode: string;
+  sourcesUsed: EmailGeneratorRagSource[];
+}
+
+export interface EmailGeneratorCrmContextUsed {
+  lead: {
+    id: string;
+    name: string;
+    company: string;
+    email?: string;
+    phone?: string;
+    status?: string;
+    priority?: string;
+    industry?: string;
+    designation?: string;
+    interestedService?: string;
+    estimatedBudget?: number;
+    leadScore?: number;
+  } | null;
+  deal: {
+    id: string;
+    title: string;
+    companyName?: string;
+    contactPerson?: string;
+    value?: number;
+    stage?: string;
+    status?: string;
+    probability?: number;
+    productService?: string;
+    expectedClosingDate?: string;
+  } | null;
+  account: {
+    id: string;
+    name: string;
+    companyName?: string;
+    contactName?: string;
+    email?: string;
+    phone?: string;
+    industry?: string;
+    tier?: string;
+    status?: string;
+    annualRevenue?: number;
+  } | null;
+}
+
+export interface EmailGenerationHistoryItem {
+  _id: string;
+  userId: string;
+  categoryId: string;
+  categoryName: string;
+  tone: string;
+  subject: string;
+  body: string;
+  ctaSuggestion?: string;
+  recommendedTiming?: string;
+  keyPointsCovered: string[];
+  personalizationTokens: string[];
+  estimatedReadTime?: string;
+  mode: 'live_ai' | 'deterministic_fallback' | 'error_fallback';
+  provider?: string;
+  model?: string;
+  crmContext: EmailGeneratorCrmContextUsed;
+  ragContext: EmailGeneratorRagContext;
+  customContext?: string;
+  additionalInstructions?: string;
+  improvementInstruction?: string;
+  previousSubject?: string;
+  previousBody?: string;
+  newTone?: string;
+  action: 'generate' | 'improve' | 'regenerate' | 'adjust_tone';
+  status: 'draft' | 'sent' | 'archived';
+  sentAt?: string;
+  sentTo?: string;
+  sendStatus?: 'pending' | 'sent' | 'failed' | 'bounced';
+  openCount: number;
+  clickCount: number;
+  replyCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailGenerationHistoryResponse {
+  items: EmailGenerationHistoryItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface EmailGenerationAnalytics {
+  periodDays: number;
+  totalGenerated: number;
+  byCategory: Array<{ category: string; count: number }>;
+  byTone: Array<{ tone: string; count: number }>;
+  byMode: Array<{ mode: string; count: number }>;
+  byAction: Array<{ action: string; count: number }>;
+  avgPersonalizationTokens: number;
+  recentActivity: Array<{
+    categoryId: string;
+    categoryName: string;
+    tone: string;
+    subject: string;
+    createdAt: string;
+    action: string;
+    mode: string;
+  }>;
+}
+
+export interface EmailGeneratorResult {
+  categoryId: string;
+  categoryName: string;
+  tone: string;
+  mode: 'live_ai' | 'deterministic_fallback' | 'deterministic' | 'error_fallback';
+  provider: string;
+  model: string;
+  subject: string;
+  body: string;
+  ctaSuggestion: string;
+  recommendedTiming: string;
+  keyPointsCovered: string[];
+  personalizationTokens: string[];
+  estimatedReadTime: string;
+  ragContext: EmailGeneratorRagContext;
+  crmContextUsed: EmailGeneratorCrmContextUsed;
+  safetyNotice: string;
+}
+
+export interface EmailImprovementResult {
+  subject: string;
+  body: string;
+  improvements: string[];
+  tone: string;
+  ctaSuggestion: string;
+  recommendedTiming: string;
+  keyPointsCovered: string[];
+  personalizationTokens: string[];
+  estimatedReadTime: string;
+  mode: 'live_ai' | 'error_fallback';
+  provider: string;
+  model: string;
+}
+
+// Email Generator API Functions
+export async function fetchEmailCategories(): Promise<{ categories: EmailCategory[] }> {
+  return apiFetch('/email-generator/categories');
+}
+
+export async function fetchEmailTones(): Promise<{ tones: EmailTone[] }> {
+  return apiFetch('/email-generator/tones');
+}
+
+export async function fetchEmailCategoryDetails(categoryId: string): Promise<{ category: EmailCategory & { instructions: string } }> {
+  return apiFetch(`/email-generator/categories/${encodeURIComponent(categoryId)}`);
+}
+
+export async function searchCrmRecordsForEmailGenerator(
+  query: string,
+  type?: 'lead' | 'deal' | 'account',
+  limit = 10
+): Promise<EmailGeneratorSearchResults> {
+  const params = new URLSearchParams({ query, limit: String(limit) });
+  if (type) params.append('type', type);
+  return apiFetch(`/email-generator/search-records?${params.toString()}`);
+}
+
+export async function generateEmailApi(payload: {
+  categoryId: string;
+  tone?: string;
+  customContext?: string;
+  leadId?: string;
+  dealId?: string;
+  accountId?: string;
+  additionalInstructions?: string;
+}): Promise<EmailGeneratorResult> {
+  return apiFetch('/email-generator/generate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function improveEmailApi(payload: {
+  currentSubject: string;
+  currentBody: string;
+  improvementInstruction: string;
+  categoryId: string;
+  tone?: string;
+  leadId?: string;
+  dealId?: string;
+  accountId?: string;
+}): Promise<EmailImprovementResult> {
+  return apiFetch('/email-generator/improve', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function regenerateEmailApi(payload: {
+  categoryId: string;
+  tone?: string;
+  customContext?: string;
+  leadId?: string;
+  dealId?: string;
+  accountId?: string;
+  previousSubject: string;
+  previousBody: string;
+  regenerationInstruction?: string;
+}): Promise<EmailGeneratorResult> {
+  return apiFetch('/email-generator/regenerate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function adjustEmailToneApi(payload: {
+  currentSubject: string;
+  currentBody: string;
+  newTone: string;
+  categoryId: string;
+  leadId?: string;
+  dealId?: string;
+  accountId?: string;
+}): Promise<EmailImprovementResult> {
+  return apiFetch('/email-generator/adjust-tone', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// Email Generation History & Analytics
+export async function fetchEmailGenerationHistory(params: {
+  page?: number;
+  limit?: number;
+  categoryId?: string;
+  action?: string;
+  status?: string;
+}): Promise<EmailGenerationHistoryResponse> {
+  const query = new URLSearchParams();
+  if (params.page) query.append('page', String(params.page));
+  if (params.limit) query.append('limit', String(params.limit));
+  if (params.categoryId) query.append('categoryId', params.categoryId);
+  if (params.action) query.append('action', params.action);
+  if (params.status) query.append('status', params.status);
+  return apiFetch(`/email-generator/history?${query.toString()}`);
+}
+
+export async function fetchEmailGenerationHistoryById(
+  historyId: string
+): Promise<{ history: EmailGenerationHistoryItem }> {
+  return apiFetch(`/email-generator/history/${encodeURIComponent(historyId)}`);
+}
+
+export async function updateEmailGenerationHistoryStatus(
+  historyId: string,
+  status: 'draft' | 'sent' | 'archived',
+  sentTo?: string,
+  sendStatus?: 'pending' | 'sent' | 'failed' | 'bounced'
+): Promise<{ history: EmailGenerationHistoryItem }> {
+  return apiFetch(`/email-generator/history/${encodeURIComponent(historyId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, sentTo, sendStatus }),
+  });
+}
+
+export async function fetchEmailGenerationAnalytics(params: {
+  days?: number;
+}): Promise<EmailGenerationAnalytics> {
+  const query = new URLSearchParams();
+  if (params.days) query.append('days', String(params.days));
+  return apiFetch(`/email-generator/analytics?${query.toString()}`);
 }

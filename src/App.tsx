@@ -49,6 +49,9 @@ const BillingCommandCenterPage = lazy(() =>
 const EmailTemplatesPage = lazy(() =>
   import('./pages/EmailTemplatesPage').then((m) => ({ default: m.EmailTemplatesPage }))
 );
+const EmailGeneratorPage = lazy(() =>
+  import('./pages/EmailGeneratorPage').then((m) => ({ default: m.default }))
+);
 const LeadAssignmentsPage = lazy(() =>
   import('./pages/LeadAssignmentsPage').then((m) => ({ default: m.LeadAssignmentsPage }))
 );
@@ -102,6 +105,7 @@ const VALID_PAGE_IDS = new Set<PageId>([
   'audit',
   'settings',
   'tv',
+  'email-generator',
 ]);
 
 const PAGE_TITLES: Record<PageId, string> = {
@@ -123,6 +127,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   audit: 'Audit Logs',
   settings: 'CRM Settings',
   tv: 'Office TV Sales Display',
+  'email-generator': 'AI Email Generator',
 };
 
 function normalizePath(raw: string): string {
@@ -485,6 +490,15 @@ function CrmShell() {
       case 'emails':
         return hasPermission('leads:read') ? (
           <EmailTemplatesPage externalSearch={globalSearch} />
+        ) : (
+          <DashboardPage
+            onNavigate={navigateAppPage}
+            onOpenNotification={openNotificationRecord}
+          />
+        );
+      case 'email-generator':
+        return hasPermission('leads:read') ? (
+          <EmailGeneratorPage />
         ) : (
           <DashboardPage
             onNavigate={navigateAppPage}

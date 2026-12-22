@@ -18,7 +18,8 @@ export type PageId =
   | 'roles'
   | 'audit'
   | 'settings'
-  | 'tv';
+  | 'tv'
+  | 'email-generator';
 
 export interface AuthUser {
   id: string;
