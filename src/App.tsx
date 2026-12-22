@@ -64,6 +64,9 @@ const TargetsPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
 );
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
 const TvDisplayPage = lazy(() =>
   import('./pages/TvDisplayPage').then((m) => ({ default: m.TvDisplayPage }))
 );
@@ -93,6 +96,7 @@ const VALID_PAGE_IDS = new Set<PageId>([
   'analytics',
   'targets',
   'notifications',
+  'profile',
   'users',
   'roles',
   'audit',
@@ -113,6 +117,7 @@ const PAGE_TITLES: Record<PageId, string> = {
   analytics: 'Analytics & Reports',
   targets: 'Sales Targets',
   notifications: 'Notifications',
+  profile: 'Profile',
   users: 'User Management',
   roles: 'Roles & Permissions',
   audit: 'Audit Logs',
@@ -544,6 +549,8 @@ function CrmShell() {
         );
       case 'notifications':
         return <NotificationsPage onOpenNotification={openNotificationRecord} />;
+      case 'profile':
+        return <ProfilePage />;
       case 'users':
         return hasPermission('users:manage') ? (
           <UsersAdminPage />

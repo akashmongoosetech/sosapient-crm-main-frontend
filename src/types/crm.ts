@@ -13,6 +13,7 @@ export type PageId =
   | 'analytics'
   | 'targets'
   | 'notifications'
+  | 'profile'
   | 'users'
   | 'roles'
   | 'audit'
@@ -33,6 +34,7 @@ export interface AuthUser {
   department: string;
   designation: string;
   avatar_color: string;
+  avatar_url?: string;
   permissions: string[];
 }
 

@@ -290,6 +290,7 @@ const PAGE_DISPLAY_LABELS: Record<PageId, string> = {
   analytics: 'Analytics',
   targets: 'Sales Targets',
   notifications: 'Notifications',
+  profile: 'Profile',
   users: 'Users',
   roles: 'Roles',
   audit: 'Audit Logs',
