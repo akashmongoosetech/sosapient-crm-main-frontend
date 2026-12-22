@@ -1,5 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, MailCheck, MailPlus, Plus, RefreshCw, Save } from 'lucide-react';
+import {
+  Copy,
+  MailCheck,
+  MailPlus,
+  Plus,
+  RefreshCw,
+  Save,
+  Building2,
+  Globe,
+  Users,
+  Mail,
+  Shield,
+  Bell,
+  Monitor,
+  Cpu,
+  Database,
+  Archive,
+  Search,
+  Download,
+  Upload,
+  RotateCcw,
+  Lock,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../api/client';
 import { LeadScoringSettings } from '../components/admin/LeadScoringSettings';
@@ -878,17 +900,81 @@ export function AuditLogsPage() {
 
 // ======================== CRM SETTINGS ========================
 
+interface SettingMetadata {
+  group: string;
+  type: string;
+  label: string;
+  description: string;
+  default_value: string;
+  validation: Record<string, any>;
+  options: string[];
+  sort_order: number;
+  requires_restart: boolean;
+  read_only: boolean;
+}
+
+const GROUP_LABELS: Record<string, string> = {
+  company: 'Company Identity',
+  localization: 'Localization & Regional',
+  leads: 'Lead Management Defaults',
+  email: 'Email Settings',
+  security: 'Security Policies',
+  notifications: 'Notifications',
+  tv: 'Office TV Display',
+  api: 'API & Webhooks',
+  custom_fields: 'Custom Fields',
+  data_retention: 'Data Retention & Archival',
+};
+
+const GROUP_ICONS: Record<string, React.ReactNode> = {
+  company: <Building2 className="h-4 w-4" />,
+  localization: <Globe className="h-4 w-4" />,
+  leads: <Users className="h-4 w-4" />,
+  email: <Mail className="h-4 w-4" />,
+  security: <Shield className="h-4 w-4" />,
+  notifications: <Bell className="h-4 w-4" />,
+  tv: <Monitor className="h-4 w-4" />,
+  api: <Cpu className="h-4 w-4" />,
+  custom_fields: <Database className="h-4 w-4" />,
+  data_retention: <Archive className="h-4 w-4" />,
+};
+
+const GROUP_DESCRIPTIONS: Record<string, string> = {
+  company: 'Your organization identity displayed across the CRM, emails, and documents.',
+  localization: 'Regional settings for currency, timezone, date/time formats, and language.',
+  leads: 'Default values and behaviors for lead creation, assignment, and scoring visibility.',
+  email: 'Email tracking, signatures, sending limits, sequences, and deliverability settings.',
+  security: 'Authentication, password policies, session management, and access controls.',
+  notifications: 'Configure which events trigger email and in-app notifications.',
+  tv: 'Office TV dashboard display settings for sales floor visibility.',
+  api: 'Rate limits, webhook configuration, and integration security settings.',
+  custom_fields: 'Define custom fields for leads, deals, customers, and activities.',
+  data_retention: 'Retention periods for audit logs, emails, activities, and archived records.',
+};
+
 export function CrmSettingsPage() {
   const [settingsTab, setSettingsTab] = useState<'general' | 'scoring' | 'ai'>('scoring');
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [metadata, setMetadata] = useState<Record<string, SettingMetadata>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [activeGroup, setActiveGroup] = useState<string>('company');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiFetch<{ settings: Record<string, string> }>('/admin/settings');
+        const res = await apiFetch<{ settings: Record<string, string>; metadata: Record<string, SettingMetadata> }>('/admin/settings');
         setSettings(res.settings || {});
+        setMetadata(res.metadata || {});
+        // Set first group with settings as active
+        const groups = Object.keys(GROUP_LABELS);
+        for (const g of groups) {
+          if (Object.values(res.metadata || {}).some(m => m.group === g)) {
+            setActiveGroup(g);
+            break;
+          }
+        }
       } catch (err: any) {
         toast.error(err?.message || 'Unable to load settings.');
       } finally {
@@ -896,6 +982,10 @@ export function CrmSettingsPage() {
       }
     })();
   }, []);
+
+  const handleChange = (key: string, value: string | boolean) => {
+    setSettings(prev => ({ ...prev, [key]: String(value) }));
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -914,19 +1004,248 @@ export function CrmSettingsPage() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const res = await fetch('/api/v1/admin/settings/export', {
+        headers: { 'X-Requested-With': 'SosapientCRM' },
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `crm-settings-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      toast.success('Settings exported.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Export failed.');
+    }
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const res = await apiFetch<{ imported: number; skipped: number; errors: string[] }>('/admin/settings/import', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      if (res.imported > 0) {
+        // Reload settings
+        const fresh = await apiFetch<{ settings: Record<string, string> }>('/admin/settings');
+        setSettings(fresh.settings);
+        setMetadata(fresh.metadata || {});
+        toast.success(`Imported ${res.imported} settings.`);
+      }
+      if (res.errors.length > 0) {
+        toast.warning(`${res.errors.length} settings skipped: ${res.errors.slice(0, 3).join(', ')}`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Import failed.');
+    }
+    e.target.value = '';
+  };
+
+  const handleReset = async () => {
+    if (!window.confirm('Reset all settings to defaults? This cannot be undone.')) return;
+    try {
+      const res = await apiFetch<{ settings: Record<string, string> }>('/admin/settings/reset', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setSettings(res.settings);
+      toast.success('Settings reset to defaults.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Reset failed.');
+    }
+  };
+
+  const renderSettingInput = (key: string, meta: SettingMetadata) => {
+    const value = settings[key] ?? meta.default_value ?? '';
+    const readOnly = meta.read_only;
+    const type = meta.type;
+
+    const commonProps = {
+      disabled: readOnly,
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+        handleChange(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value),
+      className: `${CRM_INPUT} ${readOnly ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed' : ''}`,
+    };
+
+    switch (type) {
+      case 'boolean':
+        return (
+          <label className="flex items-center justify-between gap-4 text-sm cursor-pointer">
+            <div>
+              <p className="font-medium text-slate-900 dark:text-slate-100">{meta.label}</p>
+              {meta.description && <p className="text-xs text-slate-500">{meta.description}</p>}
+            </div>
+            <input
+              type="checkbox"
+              checked={value === 'true' || value === true}
+              {...commonProps}
+              className="h-4 w-4 rounded border-slate-300 accent-[#635BDB]"
+            />
+          </label>
+        );
+      case 'select':
+        return (
+          <div>
+            <label className={CRM_LABEL}>{meta.label}</label>
+            <select value={value} {...commonProps} className={`${CRM_SELECT} w-full`}>
+              {meta.options.map(opt => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+            {meta.description && <p className="text-xs text-slate-500 mt-1">{meta.description}</p>}
+          </div>
+        );
+      case 'number':
+        return (
+          <div>
+            <label className={CRM_LABEL}>{meta.label}</label>
+            <input
+              type="number"
+              value={value}
+              min={meta.validation?.min}
+              max={meta.validation?.max}
+              {...commonProps}
+              className={`${CRM_INPUT} font-mono`}
+            />
+            {meta.description && <p className="text-xs text-slate-500 mt-1">{meta.description}</p>}
+          </div>
+        );
+      case 'json':
+        return (
+          <div>
+            <label className={CRM_LABEL}>{meta.label}</label>
+            <textarea
+              value={value}
+              rows={4}
+              {...commonProps}
+              className={`${CRM_INPUT} font-mono text-xs`}
+              placeholder='[]'
+            />
+            {meta.description && <p className="text-xs text-slate-500 mt-1">{meta.description}</p>}
+          </div>
+        );
+      case 'password':
+        return (
+          <div>
+            <label className={CRM_LABEL}>{meta.label}</label>
+            <input
+              type="password"
+              value={value}
+              {...commonProps}
+              placeholder={readOnly ? '••••••••' : 'Enter new value'}
+            />
+            {meta.description && <p className="text-xs text-slate-500 mt-1">{meta.description}</p>}
+          </div>
+        );
+      case 'color':
+        return (
+          <div className="flex items-center gap-3">
+            <label className={CRM_LABEL} style={{ minWidth: '140px' }}>{meta.label}</label>
+            <input
+              type="color"
+              value={value || '#635BDB'}
+              {...commonProps}
+              className="w-10 h-10 rounded border-0 cursor-pointer"
+            />
+            <input
+              type="text"
+              value={value}
+              {...commonProps}
+              className="flex-1 font-mono"
+              maxLength={7}
+            />
+            {meta.description && <p className="text-xs text-slate-500 mt-1">{meta.description}</p>}
+          </div>
+        );
+      default:
+        return (
+          <div>
+            <label className={CRM_LABEL}>{meta.label}</label>
+            <input
+              type="text"
+              value={value}
+              {...commonProps}
+              maxLength={meta.validation?.max}
+            />
+            {meta.description && <p className="text-xs text-slate-500 mt-1">{meta.description}</p>}
+          </div>
+        );
+    }
+  };
+
   if (loading) {
     return (
       <DataTableShell>
-        <SkeletonRows rows={5} />
+        <SkeletonRows rows={6} />
       </DataTableShell>
     );
   }
+
+  // Get all groups that have settings
+  const groupsWithSettings = Object.keys(GROUP_LABELS).filter(g =>
+    Object.values(metadata).some(m => m.group === g)
+  );
+
+  // Filter settings for active group and search
+  const filteredSettings = Object.entries(metadata)
+    .filter(([key, meta]) => meta.group === activeGroup)
+    .filter(([key, meta]) => {
+      if (!search.trim()) return true;
+      const s = search.toLowerCase();
+      return (
+        key.toLowerCase().includes(s) ||
+        meta.label.toLowerCase().includes(s) ||
+        meta.description?.toLowerCase().includes(s)
+      );
+    })
+    .sort((a, b) => a[1].sort_order - b[1].sort_order);
 
   return (
     <div className="space-y-4 max-w-5xl">
       <ModuleHeader
         title="CRM Settings"
         subtitle="Configure automated lead scoring rules, AI Assistant RAG knowledge, company security policies, and office TV overview display."
+        actions={
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <input
+                type="search"
+                placeholder="Search settings..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className={`${CRM_INPUT} pl-9 w-64`}
+              />
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            </div>
+            <button type="button" onClick={handleExport} className={CRM_BTN_SECONDARY} title="Export settings to JSON">
+              <Download className="h-3.5 w-3.5" />
+              <span>Export</span>
+            </button>
+            <label className={CRM_BTN_SECONDARY} title="Import settings from JSON">
+              <Upload className="h-3.5 w-3.5" />
+              <span>Import</span>
+              <input
+                type="file"
+                accept=".json"
+                onChange={handleImport}
+                className="sr-only"
+              />
+            </label>
+            <button type="button" onClick={handleReset} className={CRM_BTN_SECONDARY} title="Reset all settings to defaults">
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset</span>
+            </button>
+          </div>
+        }
       />
 
       <ViewTabsBar
@@ -944,104 +1263,84 @@ export function CrmSettingsPage() {
       ) : settingsTab === 'ai' ? (
         <AiAdminSettings />
       ) : (
-        <form
-          onSubmit={handleSave}
-          className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5 max-w-3xl"
-        >
-          <FormSection title="Workspace Identity & Display">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className={CRM_LABEL}>Company Name</label>
-                <input
-                  value={settings.company_name || ''}
-                  onChange={(e) => setSettings({ ...settings, company_name: e.target.value })}
-                  className={CRM_INPUT}
-                />
-              </div>
-              <div>
-                <label className={CRM_LABEL}>Default Currency</label>
-                <select
-                  value={settings.default_currency || 'INR'}
-                  onChange={(e) => setSettings({ ...settings, default_currency: e.target.value })}
-                  className={`${CRM_SELECT} w-full`}
-                >
-                  <option value="INR">INR (₹)</option>
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                </select>
-              </div>
-              <div>
-                <label className={CRM_LABEL}>Office TV Display Title</label>
-                <input
-                  value={settings.tv_display_title || ''}
-                  onChange={(e) => setSettings({ ...settings, tv_display_title: e.target.value })}
-                  className={CRM_INPUT}
-                />
-              </div>
-              <div>
-                <label className={CRM_LABEL}>TV Auto-Refresh Interval (seconds)</label>
-                <input
-                  type="number"
-                  min={10}
-                  max={300}
-                  value={settings.tv_refresh_seconds || '30'}
-                  onChange={(e) => setSettings({ ...settings, tv_refresh_seconds: e.target.value })}
-                  className={`${CRM_INPUT} font-mono`}
-                />
+        <div className="space-y-4">
+          {/* Group Navigation */}
+          <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+              <nav className="flex gap-0.5 px-2 py-2 min-w-max" role="tablist" aria-label="Settings groups">
+                {groupsWithSettings.map((group) => (
+                  <button
+                    key={group}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeGroup === group}
+                    onClick={() => { setActiveGroup(group); setSearch(''); }}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                      activeGroup === group
+                        ? 'bg-[#635BDB] text-white'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {GROUP_ICONS[group]}
+                    <span>{GROUP_LABELS[group]}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  {GROUP_ICONS[activeGroup]}
+                  <div>
+                    <h3 className="font-semibold text-slate-900 dark:text-slate-100">{GROUP_LABELS[activeGroup]}</h3>
+                    <p className="text-xs text-slate-500">{GROUP_DESCRIPTIONS[activeGroup]}</p>
+                  </div>
+                </div>
+                <span className="text-xs text-slate-500 font-mono">
+                  {filteredSettings.length} setting{filteredSettings.length !== 1 ? 's' : ''}
+                </span>
               </div>
             </div>
-          </FormSection>
 
-          <FormSection title="Security & Data Integrity Policies">
-            <div className="space-y-3">
-              <label className="flex items-center justify-between gap-4 text-sm cursor-pointer">
-                <div>
-                  <p className="font-medium text-slate-900 dark:text-slate-100">
-                    Require Admin Invitation or Approval for Signup
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Prevents external or unverified staff from self-assigning privileged CRM roles.
-                  </p>
+            {/* Settings Form */}
+            <form onSubmit={handleSave} className="p-5 space-y-5">
+              {filteredSettings.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <Search className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p>No settings found matching "{search}"</p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={settings.require_invite_for_signup !== 'false'}
-                  onChange={(e) =>
-                    setSettings({ ...settings, require_invite_for_signup: String(e.target.checked) })
-                  }
-                  className="h-4 w-4 rounded border-slate-300 accent-[#635BDB]"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-4 text-sm cursor-pointer">
-                <div>
-                  <p className="font-medium text-slate-900 dark:text-slate-100">
-                    Automatic Duplicate Lead &amp; Customer Detection
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Blocks duplicate leads and reuses customer records when converting leads to deals.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.duplicate_lead_check !== 'false'}
-                  onChange={(e) =>
-                    setSettings({ ...settings, duplicate_lead_check: String(e.target.checked) })
-                  }
-                  className="h-4 w-4 rounded border-slate-300 accent-[#635BDB]"
-                />
-              </label>
-            </div>
-          </FormSection>
+              ) : (
+                <>
+                  {filteredSettings.map(([key, meta]) => (
+                    <div
+                      key={key}
+                      className={`rounded-lg p-4 transition-colors ${
+                        meta.read_only ? 'bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/50' : ''
+                      }`}
+                    >
+                      {meta.read_only && (
+                        <div className="mb-2 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>System setting — cannot be modified via UI</span>
+                        </div>
+                      )}
+                      {renderSettingInput(key, meta)}
+                    </div>
+                  ))}
+                </>
+              )}
 
-          <div className="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="submit" disabled={saving} className={CRM_BTN_PRIMARY}>
-              <Save className="h-3.5 w-3.5" />
-              <span>{saving ? 'Saving...' : 'Save CRM Settings'}</span>
-            </button>
+              <div className="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="submit" disabled={saving} className={CRM_BTN_PRIMARY}>
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{saving ? 'Saving...' : 'Save Settings'}</span>
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
     </div>
   );
 }
+

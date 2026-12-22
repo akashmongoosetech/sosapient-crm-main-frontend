@@ -1,15 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
+  Copy,
+  Download,
   Edit3,
   Flame,
   Mail,
+  Minus,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
   SlidersHorizontal,
   Trash2,
+  Upload,
+  Check,
+  FileJson,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../../api/client';
@@ -248,6 +254,13 @@ export function LeadScoringSettings() {
   const [form, setForm] = useState({ ...EMPTY_RULE });
   const [savingRule, setSavingRule] = useState(false);
 
+  // Bulk operations & import/export
+  const [selectedRules, setSelectedRules] = useState<Set<string>>(new Set());
+  const [bulkActionLoading, setBulkActionLoading] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+
   const loadAll = async () => {
     setLoading(true);
     try {
@@ -422,6 +435,122 @@ export function LeadScoringSettings() {
     } catch (err: any) {
       toast.error(err?.message || 'Unable to delete rule.');
     }
+  };
+
+  // Export all scoring rules
+  const handleExportRules = async () => {
+    try {
+      const res = await apiFetch<{ rules: LeadScoringRule[] }>('/admin/scoring-rules/export');
+      const blob = new Blob([JSON.stringify(res.rules, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lead-scoring-rules-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${res.rules.length} scoring rules.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to export rules.');
+    }
+  };
+
+  // Import scoring rules
+  const handleImportRules = async () => {
+    if (!importFile) {
+      toast.error('Please select a file to import.');
+      return;
+    }
+    setImporting(true);
+    try {
+      // Read the JSON file
+      const fileContent = await importFile.text();
+      const importData = JSON.parse(fileContent);
+
+      const res = await apiFetch<{ imported: number; skipped: number; errors: string[] }>(
+        '/admin/scoring-rules/import',
+        {
+          method: 'POST',
+          body: JSON.stringify(importData),
+        }
+      );
+      toast.success(`Imported ${res.imported} rules${res.skipped > 0 ? `, skipped ${res.skipped}` : ''}.`);
+      if (res.errors.length > 0) {
+        toast.warning(`Some rules had issues: ${res.errors.slice(0, 3).join('; ')}`);
+      }
+      setImportModalOpen(false);
+      setImportFile(null);
+      loadAll();
+    } catch (err: any) {
+      if (err instanceof SyntaxError) {
+        toast.error('Invalid JSON file format.');
+      } else {
+        toast.error(err?.message || 'Import failed.');
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // Bulk enable/disable selected rules
+  const handleBulkAction = async (action: 'enable' | 'disable') => {
+    if (selectedRules.size === 0) {
+      toast.error('No rules selected.');
+      return;
+    }
+    setBulkActionLoading(true);
+    try {
+      const res = await apiFetch<{ updated: number }>('/admin/scoring-rules/bulk', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ruleIds: Array.from(selectedRules),
+          action,
+        }),
+      });
+      toast.success(`${res.updated} rules ${action}d successfully.`);
+      setSelectedRules(new Set());
+      loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || `Unable to ${action} rules.`);
+    } finally {
+      setBulkActionLoading(false);
+    }
+  };
+
+  // Duplicate a rule
+  const handleDuplicateRule = async (rule: LeadScoringRule) => {
+    try {
+      const res = await apiFetch<{ rule: LeadScoringRule; updatedCount: number }>(
+        `/admin/scoring-rules/${rule.id}/duplicate`,
+        { method: 'POST' }
+      );
+      toast.success(`Duplicated "${rule.name}" as "${res.rule.name}".`);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to duplicate rule.');
+    }
+  };
+
+  // Selection handlers
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedRules(new Set(rules.map((r) => r.id)));
+    } else {
+      setSelectedRules(new Set());
+    }
+  };
+
+  const handleSelectRule = (ruleId: string, checked: boolean) => {
+    setSelectedRules((prev) => {
+      const next = new Set(prev);
+      if (checked) {
+        next.add(ruleId);
+      } else {
+        next.delete(ruleId);
+      }
+      return next;
+    });
   };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -1144,23 +1273,97 @@ export function LeadScoringSettings() {
 
       {/* Rules Table */}
       <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-display font-semibold text-slate-900 dark:text-slate-100">
-              Custom Scoring Rules ({rules.length})
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Supplement email engagement and deal size weights with custom firmographic, behavioral, and negative rules.
-            </p>
+        {/* Bulk actions bar */}
+        {selectedRules.size > 0 && (
+          <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {selectedRules.size} rule{selectedRules.size !== 1 ? 's' : ''} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => handleBulkAction('enable')}
+                disabled={bulkActionLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium disabled:opacity-50"
+              >
+                <Check className="h-3 w-3" />
+                <span>Enable</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkAction('disable')}
+                disabled={bulkActionLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-700 text-white text-xs font-medium disabled:opacity-50"
+              >
+                <Minus className="h-3 w-3" />
+                <span>Disable</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedRules(new Set())}
+              className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+            >
+              Clear selection
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={openCreateRule}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#635BDB] hover:bg-[#5249C9] text-white text-xs font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Scoring Rule</span>
-          </button>
+        )}
+
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {rules.length > 0 && (
+              <label className="inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedRules.size === rules.length && rules.length > 0}
+                  onChange={(e) => handleSelectAll(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#635BDB] cursor-pointer"
+                  aria-label="Select all rules"
+                />
+              </label>
+            )}
+            <div>
+              <h2 className="text-sm font-display font-semibold text-slate-900 dark:text-slate-100">
+                Custom Scoring Rules ({rules.length})
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Supplement email engagement and deal size weights with custom firmographic, behavioral, and negative rules.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportRules}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium"
+              title="Export rules to JSON"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export</span>
+            </button>
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer"
+              title="Import rules from JSON"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Import</span>
+              <input
+                type="file"
+                accept=".json"
+                onChange={(e) => e.target.files?.[0] && setImportFile(e.target.files[0])}
+                onClick={(e) => e.stopPropagation()}
+                className="sr-only"
+                aria-label="Import rules"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={openCreateRule}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#635BDB] hover:bg-[#5249C9] text-white text-xs font-semibold"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Scoring Rule</span>
+            </button>
+          </div>
         </div>
 
         {rules.length === 0 ? (
@@ -1175,6 +1378,15 @@ export function LeadScoringSettings() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500">
+                  <th className="py-3 px-2 w-10">
+                    <input
+                      type="checkbox"
+                      checked={selectedRules.size === rules.length && rules.length > 0}
+                      onChange={(e) => handleSelectAll(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-[#635BDB] cursor-pointer"
+                      aria-label="Select all rules"
+                    />
+                  </th>
                   <th className="py-3 px-5">Rule &amp; Category</th>
                   <th className="py-3 px-4">Condition</th>
                   <th className="py-3 px-4 text-right">Points</th>
@@ -1190,6 +1402,15 @@ export function LeadScoringSettings() {
                       rule.is_active ? '' : 'opacity-60'
                     }`}
                   >
+                    <td className="py-3.5 px-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedRules.has(rule.id)}
+                        onChange={(e) => handleSelectRule(rule.id, e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-[#635BDB] cursor-pointer"
+                        aria-label={`Select ${rule.name}`}
+                      />
+                    </td>
                     <td className="py-3.5 px-5">
                       <p className="font-semibold text-slate-900 dark:text-slate-100">{rule.name}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1229,6 +1450,15 @@ export function LeadScoringSettings() {
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                           <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateRule(rule)}
+                          className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-[#635BDB] font-medium"
+                          title="Duplicate rule"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>Duplicate</span>
                         </button>
                         <button
                           type="button"
@@ -1414,6 +1644,67 @@ export function LeadScoringSettings() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Import Rules Modal */}
+      <Modal
+        open={importModalOpen}
+        onClose={() => { setImportModalOpen(false); setImportFile(null); }}
+        title="Import Scoring Rules"
+        subtitle="Upload a JSON file exported from another CRM instance. Existing rules with matching names will be skipped."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-700 p-6 text-center">
+            <FileJson className="h-10 w-10 mx-auto text-slate-400" />
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+              Drag & drop a JSON file here, or click to browse
+            </p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-500">.json files only</p>
+            <input
+              type="file"
+              accept=".json"
+              onChange={(e) => e.target.files?.[0] && setImportFile(e.target.files[0])}
+              className="mt-4 w-full sr-only"
+              id="import-file"
+              ref={(el) => el && !importFile && el.click()}
+            />
+            {importFile && (
+              <div className="mt-4 p-3 rounded-lg bg-slate-100 dark:bg-slate-800 text-left">
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <FileJson className="h-4 w-4 text-[#635BDB]" />
+                  {importFile.name}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {(importFile.size / 1024).toFixed(1)} KB
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+            <p><strong>Expected format:</strong> Array of rule objects with fields: name, category, field, operator, value, points, is_active, description</p>
+            <p><strong>Note:</strong> Rules with duplicate names will be skipped. Only valid rules will be imported.</p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => { setImportModalOpen(false); setImportFile(null); }}
+              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleImportRules}
+              disabled={!importFile || importing}
+              className="px-4 py-2 rounded-lg bg-[#635BDB] hover:bg-[#5249C9] disabled:opacity-60 text-white text-xs font-semibold"
+            >
+              {importing ? 'Importing...' : 'Import Rules'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
