@@ -230,7 +230,7 @@ export function AccountEmailComposerModal({
 
     setSending(true);
     try {
-      await apiFetch(`/customers/${account.id}/emails`, {
+      const response = await apiFetch(`/customers/${account.id}/emails`, {
         method: 'POST',
         body: JSON.stringify({
           recipient_email: recipientEmail.trim(),
@@ -246,11 +246,20 @@ export function AccountEmailComposerModal({
           new_template_category: saveAsTemplate ? newTemplateCategory : undefined,
         }),
       });
-      toast.success(
-        trackingEnabled
-          ? `Tracked email sent & synced to ${account.company_name} timeline.`
-          : `Email sent & synced to ${account.company_name} timeline.`
-      );
+
+      // Check delivery status from backend response
+      const delivery = response.deliveryMode || response.delivery;
+      if (delivery?.delivered) {
+        toast.success(
+          trackingEnabled
+            ? `Tracked email sent & synced to ${account.company_name} timeline.`
+            : `Email sent & synced to ${account.company_name} timeline.`
+        );
+      } else if (delivery?.mode === 'logged_only') {
+        toast.warning(`Email logged but not sent (email provider not configured). Check Brevo settings.`);
+      } else {
+        toast.error(`Email failed to send: ${delivery?.error || 'Unknown error'}`);
+      }
       await onSent?.();
       onClose();
     } catch (err: any) {

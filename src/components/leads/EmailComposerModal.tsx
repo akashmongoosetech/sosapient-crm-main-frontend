@@ -231,7 +231,7 @@ export function EmailComposerModal({
 
     setSending(true);
     try {
-      await apiFetch('/emails/send', {
+      const response = await apiFetch('/emails/send', {
         method: 'POST',
         body: JSON.stringify({
           lead_id: activeLead.id,
@@ -246,11 +246,18 @@ export function EmailComposerModal({
           new_template_category: saveAsTemplate ? newTemplateCategory : undefined,
         }),
       });
-      toast.success(
-        direction === 'Inbound'
-          ? `Inbound reply logged for ${activeLead.first_name} ${activeLead.last_name}`
-          : `Email sent and logged for ${activeLead.first_name} ${activeLead.last_name}`
-      );
+
+      // Check delivery status from backend response
+      const delivery = response.delivery;
+      if (direction === 'Inbound') {
+        toast.success(`Inbound reply logged for ${activeLead.first_name} ${activeLead.last_name}`);
+      } else if (delivery?.delivered) {
+        toast.success(`Email sent successfully to ${activeLead.first_name} ${activeLead.last_name}`);
+      } else if (delivery?.mode === 'logged_only') {
+        toast.warning(`Email logged but not sent (email provider not configured). Check Brevo settings.`);
+      } else {
+        toast.error(`Email failed to send: ${delivery?.error || 'Unknown error'}`);
+      }
       onSent?.();
       onClose();
     } catch (err: any) {
